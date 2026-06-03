@@ -1499,16 +1499,20 @@ function renderQrCode() {
 function connectMultiplayer() {
   if (!window.io) {
     multiplayerStatus.textContent = "Impossible de charger Socket.IO. Vérifie la connexion internet ou le script du CDN.";
-    return;
+    return false;
   }
 
-  if (socket) return;
+  if (socket) return true;
 
   socket = io();
 
   socket.on("connect", () => {
     currentPlayerSocketId = socket.id;
     multiplayerStatus.textContent = "Connecté au serveur multijoueur.";
+  });
+
+  socket.on("connect_error", () => {
+    multiplayerStatus.textContent = "Connexion au serveur multijoueur impossible. Verifie que le deploiement Render est bien en ligne.";
   });
 
   socket.on("roomUpdate", (data) => {
@@ -1561,6 +1565,8 @@ function connectMultiplayer() {
   socket.on("errorMessage", (message) => {
     multiplayerStatus.textContent = message;
   });
+
+  return true;
 }
 
 function renderPlayerList(players) {
@@ -1932,7 +1938,7 @@ soloModeButton.addEventListener("click", showSoloMode);
 multiModeButton.addEventListener("click", showMultiplayerMode);
 createRoomButton.addEventListener("click", () => {
   const playerName = playerNameCreate.value.trim() || "Joueur";
-  if (!socket) connectMultiplayer();
+  if (!socket && !connectMultiplayer()) return;
   socket.emit("createRoom", { playerName });
 });
 joinRoomButton.addEventListener("click", () => {
@@ -1942,7 +1948,7 @@ joinRoomButton.addEventListener("click", () => {
     multiplayerStatus.textContent = "Entrez un code de salle valide.";
     return;
   }
-  if (!socket) connectMultiplayer();
+  if (!socket && !connectMultiplayer()) return;
   socket.emit("joinRoom", { roomCode: requestedRoomCode, playerName });
 });
 startMultiplayerButton.addEventListener("click", () => {
