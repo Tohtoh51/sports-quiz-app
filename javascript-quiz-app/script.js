@@ -1442,6 +1442,7 @@ const scoreboard = document.getElementById("scoreboard");
 const multiplayerScoreboard = document.getElementById("multiplayer-scoreboard");
 const timerElement = document.getElementById("timer");
 const qrCodeContainer = document.getElementById("qr-code");
+const multiplayerQrCodeContainer = document.getElementById("multiplayer-qr-code");
 const soloModeButton = document.getElementById("solo-mode-btn");
 const multiModeButton = document.getElementById("multi-mode-btn");
 const soloControls = document.getElementById("solo-controls");
@@ -1486,14 +1487,14 @@ function isLocalQuizUrl(url) {
   }
 }
 
-function renderQrCode() {
-  if (!qrCodeContainer) return;
+function renderQrCode(container = qrCodeContainer) {
+  if (!container) return;
   const quizUrl = getQrQuizUrl();
   const isLocalUrl = isLocalQuizUrl(quizUrl);
   const qrSrc = `https://api.qrserver.com/v1/create-qr-code/?format=png&size=220x220&data=${encodeURIComponent(
     quizUrl
   )}`;
-  qrCodeContainer.innerHTML = `
+  container.innerHTML = `
     <img src="${qrSrc}" alt="QR code vers le quiz" />
     <a href="${quizUrl}" target="_blank" rel="noopener noreferrer">Ouvrir le quiz en ligne</a>
     ${isLocalUrl ? '<p class="qr-note">Pour que le QR code fonctionne sur d\'autres appareils, publie le quiz en ligne puis lance le serveur avec <code>PUBLIC_URL=https://ton-site.com npm start</code>.</p>' : ''}
@@ -1782,6 +1783,7 @@ function showMultiplayerMode() {
   multiplayerScoreboard.classList.add("hidden");
   nextButton.hidden = true;
   updateHostControls();
+  renderQrCode(multiplayerQrCodeContainer);
   connectMultiplayer();
 }
 

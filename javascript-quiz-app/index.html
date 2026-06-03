@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Apollon</title>
-  <link rel="stylesheet" href="styles.css?v=3" />
+  <link rel="stylesheet" href="styles.css?v=4" />
 </head>
 <body>
   <main class="container">
@@ -75,6 +75,11 @@
               <button id="join-room-btn" type="button" class="btn secondary">Rejoindre la salle</button>
             </div>
           </div>
+          <section class="qr-section multiplayer-qr-section">
+            <h2>Inviter des amis avec un QR code</h2>
+            <p>Scannez le QR code ci-dessous pour ouvrir le quiz en mode multijoueur.</p>
+            <div id="multiplayer-qr-code" class="qr-code"></div>
+          </section>
           <div id="multiplayer-lobby" class="multiplayer-lobby hidden">
             <p>Code de la salle : <strong id="room-code-display"></strong></p>
             <p id="room-settings-display"></p>
@@ -83,7 +88,7 @@
             <button id="start-multiplayer-btn" type="button" class="btn primary">Commencer la partie</button>
             <p id="multiplayer-status" class="multiplayer-status"></p>
           </div>
-          <p id="multiplayer-note" class="qr-note">Teste tes connaissance</p>
+          <p id="multiplayer-note" class="qr-note">Défis tes amis et teste tes connaissances sportives</p>
         </div>
       </div>
 
@@ -104,6 +109,6 @@
   </main>
   <script src="config.js"></script>
   <script src="/socket.io/socket.io.js"></script>
-  <script src="script.js?v=3"></script>
+  <script src="script.js?v=4"></script>
 </body>
 </html>
