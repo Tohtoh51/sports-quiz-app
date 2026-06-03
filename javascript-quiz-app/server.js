@@ -96,16 +96,97 @@ function getScoreboardText(room) {
   return room.players.map((player) => `${player.name} : ${player.score}`).join(" | ");
 }
 
+function getRanking(room) {
+  return [...room.players]
+    .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name))
+    .map((player, index) => ({
+      rank: index + 1,
+      name: player.name,
+      score: player.score,
+    }));
+}
+
+function clampQuestionCount(value, max) {
+  const parsed = parseInt(value, 10);
+  if (Number.isNaN(parsed)) return Math.min(6, max);
+  return Math.min(Math.max(parsed, 1), max);
+}
+
+function getQuestionCategory(question) {
+  if (question.category) return question.category;
+  const text = `${question.question} ${question.choices.join(" ")}`.toLowerCase();
+  if (text.includes("rugby") || text.includes("ballon ovale")) return "Rugby";
+  if (text.includes("basket") || text.includes("paniers")) return "Basket-ball";
+  if (text.includes("cycl") || text.includes("tour de france")) return "Cyclisme";
+  if (text.includes("tennis") || text.includes("raquette") || text.includes("badminton")) return "Sport de Raquette";
+  if (text.includes("football") || text.includes("coupe du monde") || text.includes("gardien")) return "Football";
+  return "Tous les sports";
+}
+
+function normalizeSettings(settings = {}) {
+  const category = settings.category || "Tous les sports";
+  const availableQuestions =
+    category === "Tous les sports"
+      ? questionBank
+      : questionBank.filter((question) => getQuestionCategory(question) === category);
+  const questionCount = clampQuestionCount(settings.questionCount, availableQuestions.length || questionBank.length);
+
+  return {
+    category,
+    questionCount,
+  };
+}
+
+function selectQuestions(settings) {
+  const source =
+    settings.category === "Tous les sports"
+      ? questionBank
+      : questionBank.filter((question) => getQuestionCategory(question) === settings.category);
+  const availableQuestions = source.length > 0 ? source : questionBank;
+  return shuffle(availableQuestions).slice(0, Math.min(settings.questionCount, availableQuestions.length));
+}
+
+function buildQuestionResult(room) {
+  const question = room.questions[room.currentQuestionIndex];
+  return {
+    questionNumber: room.currentQuestionIndex + 1,
+    totalQuestions: room.questions.length,
+    question: question.question,
+    choices: question.choices,
+    correctAnswer: question.answer,
+    correctChoice: question.choices[question.answer],
+    explanation: question.explanation || "",
+    answers: room.players.map((player) => {
+      const answer = room.answers[player.id];
+      const answerIndex = answer ? answer.answerIndex : null;
+      return {
+        name: player.name,
+        answerIndex,
+        answerText: answerIndex == null ? "Pas de reponse" : question.choices[answerIndex],
+        isCorrect: Boolean(answer && answer.isCorrect),
+      };
+    }),
+    scoreboardText: getScoreboardText(room),
+    ranking: getRanking(room),
+  };
+}
+
 function sendRoomUpdate(room) {
   io.to(room.code).emit("roomUpdate", {
     roomCode: room.code,
-    players: room.players,
+    hostId: room.host,
+    settings: room.settings,
+    players: room.players.map((player) => ({
+      ...player,
+      isHost: player.id === room.host,
+    })),
   });
 }
 
 function sendQuestion(room) {
   const currentQuestion = room.questions[room.currentQuestionIndex];
   room.answers = {};
+  room.revealedQuestionIndex = null;
   room.answerTimeout = setTimeout(() => advanceRoomQuestion(room.code), 20000);
 
   io.to(room.code).emit("question", {
@@ -118,7 +199,22 @@ function sendQuestion(room) {
       difficulty: currentQuestion.difficulty,
     },
     scoreboardText: getScoreboardText(room),
+    ranking: getRanking(room),
   });
+}
+
+function revealRoomQuestion(room) {
+  if (!room || room.revealedQuestionIndex === room.currentQuestionIndex) return;
+  if (room.answerTimeout) {
+    clearTimeout(room.answerTimeout);
+    room.answerTimeout = null;
+  }
+
+  room.revealedQuestionIndex = room.currentQuestionIndex;
+  const result = buildQuestionResult(room);
+  room.history.push(result);
+  io.to(room.code).emit("questionResults", result);
+  room.resultsTimeout = setTimeout(() => advanceRoomQuestion(room.code), 7000);
 }
 
 function advanceRoomQuestion(roomCode) {
@@ -128,10 +224,21 @@ function advanceRoomQuestion(roomCode) {
     clearTimeout(room.answerTimeout);
     room.answerTimeout = null;
   }
+  if (room.resultsTimeout) {
+    clearTimeout(room.resultsTimeout);
+    room.resultsTimeout = null;
+  }
+
+  if (room.revealedQuestionIndex !== room.currentQuestionIndex) {
+    revealRoomQuestion(room);
+    return;
+  }
 
   if (room.currentQuestionIndex + 1 >= room.questions.length) {
     io.to(room.code).emit("gameOver", {
       scoreboardText: getScoreboardText(room),
+      ranking: getRanking(room),
+      summary: room.history,
     });
     delete rooms[room.code];
     return;
@@ -153,17 +260,22 @@ app.get("/", (req, res) => {
 });
 
 io.on("connection", (socket) => {
-  socket.on("createRoom", ({ playerName }) => {
+  socket.on("createRoom", ({ playerName, settings }) => {
     const roomCode = generateRoomCode();
+    const normalizedSettings = normalizeSettings(settings);
     const room = {
       code: roomCode,
       host: socket.id,
       players: [{ id: socket.id, name: playerName, score: 0 }],
-      questions: shuffle(questionBank).slice(0, 6),
+      settings: normalizedSettings,
+      questions: selectQuestions(normalizedSettings),
       currentQuestionIndex: 0,
       answers: {},
+      history: [],
       started: false,
       answerTimeout: null,
+      resultsTimeout: null,
+      revealedQuestionIndex: null,
     };
 
     rooms[roomCode] = room;
@@ -187,10 +299,14 @@ io.on("connection", (socket) => {
     sendRoomUpdate(room);
   });
 
-  socket.on("startGame", ({ roomCode }) => {
+  socket.on("startGame", ({ roomCode, settings }) => {
     const room = rooms[roomCode];
     if (!room) {
       socket.emit("errorMessage", "Salle introuvable.");
+      return;
+    }
+    if (room.host !== socket.id) {
+      socket.emit("errorMessage", "Seul l'hôte peut lancer la partie.");
       return;
     }
     if (room.started) {
@@ -198,6 +314,13 @@ io.on("connection", (socket) => {
       return;
     }
 
+    room.settings = normalizeSettings(settings);
+    room.questions = selectQuestions(room.settings);
+    room.players.forEach((player) => {
+      player.score = 0;
+    });
+    room.currentQuestionIndex = 0;
+    room.history = [];
     room.started = true;
     io.to(roomCode).emit("gameStarted");
     sendQuestion(room);
@@ -228,13 +351,14 @@ io.on("connection", (socket) => {
       isCorrect,
       explanation: question.explanation,
       scoreboardText: getScoreboardText(room),
+      ranking: getRanking(room),
       message: isCorrect ? "Bonne réponse !" : "Mauvaise réponse...",
     });
 
     sendRoomUpdate(room);
 
     if (Object.keys(room.answers).length >= room.players.length) {
-      setTimeout(() => advanceRoomQuestion(roomCode), 1500);
+      revealRoomQuestion(room);
     }
   });
 
@@ -248,9 +372,22 @@ io.on("connection", (socket) => {
           if (room.answerTimeout) {
             clearTimeout(room.answerTimeout);
           }
+          if (room.resultsTimeout) {
+            clearTimeout(room.resultsTimeout);
+          }
           delete rooms[room.code];
         } else {
+          if (room.host === socket.id) {
+            room.host = room.players[0].id;
+          }
           sendRoomUpdate(room);
+          if (
+            room.started &&
+            room.revealedQuestionIndex !== room.currentQuestionIndex &&
+            Object.keys(room.answers).length >= room.players.length
+          ) {
+            revealRoomQuestion(room);
+          }
         }
       }
     });

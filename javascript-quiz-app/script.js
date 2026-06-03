@@ -1453,15 +1453,19 @@ const createRoomButton = document.getElementById("create-room-btn");
 const joinRoomButton = document.getElementById("join-room-btn");
 const multiplayerLobby = document.getElementById("multiplayer-lobby");
 const roomCodeDisplay = document.getElementById("room-code-display");
+const roomSettingsDisplay = document.getElementById("room-settings-display");
 const playerList = document.getElementById("player-list");
 const startMultiplayerButton = document.getElementById("start-multiplayer-btn");
 const multiplayerStatus = document.getElementById("multiplayer-status");
+const multiplayerCategorySelect = document.getElementById("multiplayer-category-select");
+const multiplayerQuestionCountInput = document.getElementById("multiplayer-question-count-input");
 
 let socket = null;
 let roomCode = null;
 let isMultiplayer = false;
 let multiplayerStarted = false;
 let currentPlayerSocketId = null;
+let isRoomHost = false;
 
 function getQrQuizUrl() {
   const configuredUrl = typeof window.QUIZ_PUBLIC_URL === "string" ? window.QUIZ_PUBLIC_URL.trim() : "";
@@ -1496,6 +1500,15 @@ function renderQrCode() {
   `;
 }
 
+function escapeHtml(value) {
+  return String(value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
+}
+
 function connectMultiplayer() {
   if (!window.io) {
     multiplayerStatus.textContent = "Impossible de charger Socket.IO. Vérifie la connexion internet ou le script du CDN.";
@@ -1517,8 +1530,11 @@ function connectMultiplayer() {
 
   socket.on("roomUpdate", (data) => {
     roomCode = data.roomCode;
+    isRoomHost = data.hostId === currentPlayerSocketId;
     roomCodeDisplay.textContent = roomCode;
     renderPlayerList(data.players);
+    renderRoomSettings(data.settings);
+    updateHostControls();
     multiplayerLobby.classList.remove("hidden");
   });
 
@@ -1538,27 +1554,23 @@ function connectMultiplayer() {
     currentIndex = data.currentIndex;
     quizQuestions = [data.question];
     renderMultiplayerQuestion(data.question, data.currentIndex, data.totalQuestions);
-    multiplayerScoreboard.textContent = data.scoreboardText || "";
+    renderMultiplayerRanking(data.ranking, "Classement actuel");
   });
 
   socket.on("answerResult", (data) => {
     if (!multiplayerStarted) return;
     selectedChoice = data.answerIndex;
-    const current = quizQuestions[currentIndex];
-    current.answer = data.correctAnswer;
-    current.explanation = data.explanation;
-    if (data.isCorrect) {
-      score += 1;
-    }
-    showResult();
-    multiplayerScoreboard.textContent = data.scoreboardText || "";
+    renderMultiplayerRanking(data.ranking, "Classement actuel");
     multiplayerStatus.textContent = data.message || "Résultats mis à jour.";
+  });
+
+  socket.on("questionResults", (data) => {
+    renderMultiplayerQuestionResults(data);
   });
 
   socket.on("gameOver", (data) => {
     multiplayerStatus.textContent = "Partie terminée !";
-    showFinalScore();
-    multiplayerScoreboard.textContent = data.scoreboardText || "";
+    renderMultiplayerFinalResults(data);
     nextButton.hidden = true;
   });
 
@@ -1571,8 +1583,179 @@ function connectMultiplayer() {
 
 function renderPlayerList(players) {
   playerList.innerHTML = players
-    .map((player) => `<li>${player.name} — ${player.score} point(s)</li>`)
+    .map((player) => `<li>${escapeHtml(player.name)}${player.isHost ? ' <span class="host-badge">Hôte</span>' : ""} — ${player.score} point(s)</li>`)
     .join("");
+}
+
+function renderRoomSettings(settings) {
+  if (!roomSettingsDisplay || !settings) return;
+  roomSettingsDisplay.textContent = `Catégorie : ${settings.category} — ${settings.questionCount} question(s)`;
+}
+
+function updateHostControls() {
+  startMultiplayerButton.disabled = !isRoomHost;
+  startMultiplayerButton.textContent = isRoomHost ? "Commencer la partie" : "En attente de l'hôte";
+}
+
+function getMultiplayerSettings() {
+  const questionCount = parseInt(multiplayerQuestionCountInput.value, 10);
+  return {
+    category: multiplayerCategorySelect.value,
+    questionCount: Number.isNaN(questionCount) ? 6 : questionCount,
+  };
+}
+
+function renderMultiplayerRanking(ranking, title = "Classement") {
+  const rows = (ranking || [])
+    .map(
+      (player) => `
+        <tr>
+          <td>${player.rank}</td>
+          <td>${escapeHtml(player.name)}</td>
+          <td>${player.score}</td>
+        </tr>
+      `
+    )
+    .join("");
+
+  multiplayerScoreboard.innerHTML = `
+    <div class="ranking-panel">
+      <h2>${escapeHtml(title)}</h2>
+      <table class="results-table compact-table">
+        <thead>
+          <tr>
+            <th>Place</th>
+            <th>Participant</th>
+            <th>Score</th>
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
+  `;
+}
+
+function renderMultiplayerQuestionResults(data) {
+  clearTimer();
+  answered = true;
+  multiplayerStatus.textContent = "Resultats de la question. La suite arrive dans quelques secondes.";
+  renderMultiplayerRanking(data.ranking, "Classement après la question");
+  nextButton.hidden = true;
+
+  const answerRows = data.answers
+    .map(
+      (answer) => `
+        <tr>
+          <td>${escapeHtml(answer.name)}</td>
+          <td>${escapeHtml(answer.answerText)}</td>
+          <td class="${answer.isCorrect ? "result-correct" : "result-wrong"}">
+            ${answer.isCorrect ? "Correct" : "Incorrect"}
+          </td>
+        </tr>
+      `
+    )
+    .join("");
+
+  questionArea.innerHTML = `
+    <div class="question-difficulty">Question ${data.questionNumber}/${data.totalQuestions}</div>
+    <div class="question-text">${escapeHtml(data.question)}</div>
+  `;
+
+  choicesContainer.innerHTML = data.choices
+    .map((choice, index) => {
+      const classes = ["choice"];
+      if (index === data.correctAnswer) classes.push("correct");
+      return `<button type="button" class="${classes.join(" ")}" disabled>${escapeHtml(choice)}</button>`;
+    })
+    .join("");
+
+  explanationArea.innerHTML = `
+    <div class="multiplayer-results">
+      <h2>Reponses des participants</h2>
+      <table class="results-table">
+        <thead>
+          <tr>
+            <th>Participant</th>
+            <th>Reponse</th>
+            <th>Resultat</th>
+          </tr>
+        </thead>
+        <tbody>${answerRows}</tbody>
+      </table>
+      <p><strong>Bonne reponse :</strong> ${escapeHtml(data.correctChoice)}</p>
+      ${data.explanation ? `<p>${escapeHtml(data.explanation)}</p>` : ""}
+    </div>
+  `;
+  explanationArea.classList.remove("hidden");
+}
+
+function renderMultiplayerFinalResults(data) {
+  clearTimer();
+  multiplayerStarted = false;
+  multiplayerStatus.textContent = "Partie terminee.";
+  renderMultiplayerRanking(data.ranking, "Classement final");
+  questionArea.textContent = "Classement final";
+  choicesContainer.innerHTML = "";
+  timerElement.textContent = "";
+  nextButton.disabled = true;
+  restartButton.hidden = false;
+
+  const rankingRows = (data.ranking || [])
+    .map(
+      (player) => `
+        <tr>
+          <td>${player.rank}</td>
+          <td>${escapeHtml(player.name)}</td>
+          <td>${player.score}</td>
+        </tr>
+      `
+    )
+    .join("");
+
+  const summaryItems = (data.summary || [])
+    .map((item) => {
+      const answerRows = item.answers
+        .map(
+          (answer) => `
+            <li>
+              <strong>${escapeHtml(answer.name)}</strong> : ${escapeHtml(answer.answerText)}
+              <span class="${answer.isCorrect ? "result-correct" : "result-wrong"}">
+                (${answer.isCorrect ? "correct" : "incorrect"})
+              </span>
+            </li>
+          `
+        )
+        .join("");
+
+      return `
+        <article class="summary-question">
+          <h3>Question ${item.questionNumber}</h3>
+          <p>${escapeHtml(item.question)}</p>
+          <p><strong>Bonne reponse :</strong> ${escapeHtml(item.correctChoice)}</p>
+          <ul>${answerRows}</ul>
+        </article>
+      `;
+    })
+    .join("");
+
+  explanationArea.innerHTML = `
+    <div class="multiplayer-results">
+      <h2>Classement</h2>
+      <table class="results-table">
+        <thead>
+          <tr>
+            <th>Place</th>
+            <th>Participant</th>
+            <th>Score</th>
+          </tr>
+        </thead>
+        <tbody>${rankingRows}</tbody>
+      </table>
+      <h2>Resume des questions</h2>
+      <div class="summary-list">${summaryItems}</div>
+    </div>
+  `;
+  explanationArea.classList.remove("hidden");
 }
 
 function showSoloMode() {
@@ -1583,6 +1766,7 @@ function showSoloMode() {
   multiplayerScoreboard.classList.add("hidden");
   nextButton.hidden = false;
   multiplayerStatus.textContent = "";
+  isRoomHost = false;
 }
 
 function showMultiplayerMode() {
@@ -1592,6 +1776,7 @@ function showMultiplayerMode() {
   multiplayerLobby.classList.remove("hidden");
   multiplayerScoreboard.classList.add("hidden");
   nextButton.hidden = true;
+  updateHostControls();
   connectMultiplayer();
 }
 
@@ -1939,7 +2124,7 @@ multiModeButton.addEventListener("click", showMultiplayerMode);
 createRoomButton.addEventListener("click", () => {
   const playerName = playerNameCreate.value.trim() || "Joueur";
   if (!socket && !connectMultiplayer()) return;
-  socket.emit("createRoom", { playerName });
+  socket.emit("createRoom", { playerName, settings: getMultiplayerSettings() });
 });
 joinRoomButton.addEventListener("click", () => {
   const playerName = playerNameJoin.value.trim() || "Joueur";
@@ -1953,7 +2138,11 @@ joinRoomButton.addEventListener("click", () => {
 });
 startMultiplayerButton.addEventListener("click", () => {
   if (!socket || !roomCode) return;
-  socket.emit("startGame", { roomCode });
+  if (!isRoomHost) {
+    multiplayerStatus.textContent = "Seul l'hôte peut lancer la partie.";
+    return;
+  }
+  socket.emit("startGame", { roomCode, settings: getMultiplayerSettings() });
 });
 
 choicesContainer.addEventListener("click", (event) => {

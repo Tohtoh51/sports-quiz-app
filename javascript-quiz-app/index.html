@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Quiz de Sport</title>
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=2" />
 </head>
 <body>
   <main class="container">
@@ -53,6 +53,17 @@
               <h2>Créer une salle</h2>
               <label for="player-name-create">Ton nom</label>
               <input id="player-name-create" type="text" value="Joueur" />
+              <label for="multiplayer-category-select">Catégorie</label>
+              <select id="multiplayer-category-select" class="sort-select">
+                <option value="Tous les sports">Tous les sports</option>
+                <option value="Football">Football</option>
+                <option value="Basket-ball">Basket-ball</option>
+                <option value="Sport de Raquette">Sport de Raquette</option>
+                <option value="Cyclisme">Cyclisme</option>
+                <option value="Rugby">Rugby</option>
+              </select>
+              <label for="multiplayer-question-count-input">Nombre de questions</label>
+              <input id="multiplayer-question-count-input" class="sort-select" type="number" min="1" max="10" value="6" />
               <button id="create-room-btn" type="button" class="btn primary">Créer une salle</button>
             </div>
             <div class="multiplayer-box">
@@ -66,6 +77,7 @@
           </div>
           <div id="multiplayer-lobby" class="multiplayer-lobby hidden">
             <p>Code de la salle : <strong id="room-code-display"></strong></p>
+            <p id="room-settings-display"></p>
             <p>Joueurs :</p>
             <ul id="player-list"></ul>
             <button id="start-multiplayer-btn" type="button" class="btn primary">Commencer la partie</button>
@@ -92,6 +104,6 @@
   </main>
   <script src="config.js"></script>
   <script src="/socket.io/socket.io.js"></script>
-  <script src="script.js"></script>
+  <script src="script.js?v=2"></script>
 </body>
 </html>
