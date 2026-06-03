@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quiz de Sport</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main class="container">
+    <h1>APOLLON</h1>
+    <section class="quiz-card">
+      <div id="category-area" class="category-area">
+        <div class="mode-selector">
+          <button id="solo-mode-btn" type="button" class="btn primary">Jeu solo</button>
+          <button id="multi-mode-btn" type="button" class="btn secondary">Jeu multijoueur</button>
+        </div>
+
+        <div id="solo-controls" class="mode-controls">
+          <p>Choisissez une catégorie :</p>
+          <div id="category-buttons" class="category-buttons"></div>
+          <div class="sort-area">
+            <label for="sort-select">Trier par difficulté :</label>
+            <select id="sort-select" class="sort-select">
+              <option value="none">Aucun tri</option>
+              <option value="asc">Facile → Difficile</option>
+              <option value="desc">Difficile → Facile</option>
+            </select>
+          </div>
+          <div class="filter-area">
+            <label for="difficulty-select">Choisir la difficulté :</label>
+            <select id="difficulty-select" class="sort-select">
+              <option value="all">Toutes</option>
+              <option value="Facile">Facile</option>
+              <option value="Moyen">Moyen</option>
+              <option value="Difficile">Difficile</option>
+            </select>
+          </div>
+          <div class="filter-area">
+            <label for="question-count-input">Nombre de questions :</label>
+            <input id="question-count-input" class="sort-select" type="number" min="1" max="100" value="10" />
+          </div>
+          <section class="qr-section">
+            <h2>Ouvrir le quiz avec un QR code</h2>
+            <p>Scannez le QR code ci-dessous sur votre téléphone pour ouvrir directement le quiz.</p>
+            <div id="qr-code" class="qr-code"></div>
+          </section>
+        </div>
+
+        <div id="multiplayer-controls" class="mode-controls hidden">
+          <div class="multiplayer-forms">
+            <div class="multiplayer-box">
+              <h2>Créer une salle</h2>
+              <label for="player-name-create">Ton nom</label>
+              <input id="player-name-create" type="text" value="Joueur" />
+              <button id="create-room-btn" type="button" class="btn primary">Créer une salle</button>
+            </div>
+            <div class="multiplayer-box">
+              <h2>Rejoindre une salle</h2>
+              <label for="player-name-join">Ton nom</label>
+              <input id="player-name-join" type="text" value="Joueur" />
+              <label for="room-code-input">Code de la salle</label>
+              <input id="room-code-input" type="text" maxlength="4" placeholder="ABCD" />
+              <button id="join-room-btn" type="button" class="btn secondary">Rejoindre la salle</button>
+            </div>
+          </div>
+          <div id="multiplayer-lobby" class="multiplayer-lobby hidden">
+            <p>Code de la salle : <strong id="room-code-display"></strong></p>
+            <p>Joueurs :</p>
+            <ul id="player-list"></ul>
+            <button id="start-multiplayer-btn" type="button" class="btn primary">Commencer la partie</button>
+            <p id="multiplayer-status" class="multiplayer-status"></p>
+          </div>
+          <p id="multiplayer-note" class="qr-note">Pour jouer en multijoueur, lance le serveur Node.js avec <code>npm start</code> puis ouvre la page via l'adresse locale indiquée.</p>
+        </div>
+      </div>
+
+      <div id="quiz-area" class="quiz-area hidden">
+        <div class="quiz-header">
+          <button id="change-category-btn" class="btn secondary">Changer de catégorie</button>
+        </div>
+        <div id="scoreboard" class="scoreboard"></div>
+        <div id="multiplayer-scoreboard" class="multiplayer-scoreboard hidden"></div>
+        <div id="timer" class="timer"></div>
+        <div id="question-area" class="question-area"></div>
+        <div id="choices" class="choices"></div>
+        <div id="explanation-area" class="explanation-area hidden"></div>
+        <button id="next-btn" class="btn primary" disabled>Suivant</button>
+        <button id="restart-btn" class="btn secondary" hidden>Menu principal</button>
+      </div>
+    </section>
+  </main>
+  <script src="config.js"></script>
+  <script src="https://cdn.socket.io/4.7.2/socket.io.min.js" integrity="sha384-RxH+B9qGTMxHJ38gSdn+HipwzA3ccp8fFjXgdI7KdbjxB6f+6mwYLaZghYLU1fJ5" crossorigin="anonymous"></script>
+  <script src="script.js"></script>
+</body>
+</html>
