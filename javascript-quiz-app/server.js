@@ -1,4 +1,5 @@
 const express = require("express");
+const fs = require("fs");
 const http = require("http");
 const path = require("path");
 const { Server } = require("socket.io");
@@ -9,7 +10,7 @@ const io = new Server(server);
 const PORT = process.env.PORT || 3000;
 const PUBLIC_URL = process.env.PUBLIC_URL || "";
 
-const questionBank = [
+const fallbackQuestionBank = [
   {
     question: "Quel sport se joue avec un ballon ovale ?",
     choices: ["Football", "Rugby", "Basket-ball", "Handball"],
@@ -71,6 +72,28 @@ const questionBank = [
     explanation: "Le skateboard est un sport de planche où l'on réalise des figures sur des rampes ou en rue.",
   },
 ];
+
+function loadQuestionBank() {
+  try {
+    const scriptPath = path.join(__dirname, "script.js");
+    const scriptContent = fs.readFileSync(scriptPath, "utf8");
+    const quizStart = scriptContent.indexOf("const quiz = [");
+    const quizEnd = scriptContent.indexOf("];\nconst categories", quizStart);
+
+    if (quizStart === -1 || quizEnd === -1) {
+      return fallbackQuestionBank;
+    }
+
+    const quizLiteral = scriptContent.slice(quizStart + "const quiz = ".length, quizEnd + 1);
+    const parsedQuiz = Function(`"use strict"; return (${quizLiteral});`)();
+    return Array.isArray(parsedQuiz) && parsedQuiz.length > 0 ? parsedQuiz : fallbackQuestionBank;
+  } catch (error) {
+    console.warn("Impossible de charger la grande banque de questions, utilisation de la banque de secours.", error);
+    return fallbackQuestionBank;
+  }
+}
+
+const questionBank = loadQuestionBank();
 
 const rooms = {};
 
