@@ -1561,7 +1561,12 @@ function connectMultiplayer() {
     if (!multiplayerStarted) return;
     selectedChoice = data.answerIndex;
     renderMultiplayerRanking(data.ranking, "Classement actuel");
-    multiplayerStatus.textContent = data.message || "Résultats mis à jour.";
+    multiplayerStatus.textContent = data.message || "Réponse enregistrée. La partie continue.";
+  });
+
+  socket.on("rankingUpdate", (data) => {
+    if (!multiplayerStarted) return;
+    renderMultiplayerRanking(data.ranking, data.title || "Classement actuel");
   });
 
   socket.on("questionResults", (data) => {
@@ -1819,6 +1824,16 @@ function submitMultiplayerAnswer(button, index) {
   socket.emit("submitAnswer", { roomCode, answerIndex: index });
 }
 
+function handleMultiplayerTimeout() {
+  if (answered) return;
+  answered = true;
+  clearTimer();
+  Array.from(choicesContainer.children).forEach((child) => {
+    child.disabled = true;
+  });
+  multiplayerStatus.textContent = "Temps écoulé. La partie continue dès que la question est révélée.";
+}
+
 function showQuizArea() {
   categoryArea.hidden = true;
   quizArea.classList.remove("hidden");
@@ -1946,6 +1961,10 @@ function startTimer() {
     timerSeconds -= 1;
     updateTimer();
     if (timerSeconds <= 0) {
+      if (isMultiplayer && multiplayerStarted) {
+        handleMultiplayerTimeout();
+        return;
+      }
       showResult();
     }
   }, 1000);

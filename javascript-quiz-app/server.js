@@ -217,6 +217,14 @@ function revealRoomQuestion(room) {
   room.resultsTimeout = setTimeout(() => advanceRoomQuestion(room.code), 7000);
 }
 
+function sendRankingUpdate(room, title = "Classement actuel") {
+  io.to(room.code).emit("rankingUpdate", {
+    title,
+    ranking: getRanking(room),
+    scoreboardText: getScoreboardText(room),
+  });
+}
+
 function advanceRoomQuestion(roomCode) {
   const room = rooms[roomCode];
   if (!room) return;
@@ -344,6 +352,8 @@ io.on("connection", (socket) => {
       player.score += 1;
     }
     room.answers[socket.id] = { answerIndex, isCorrect };
+    const answeredCount = Object.keys(room.answers).length;
+    const remainingCount = Math.max(room.players.length - answeredCount, 0);
 
     socket.emit("answerResult", {
       answerIndex,
@@ -352,10 +362,16 @@ io.on("connection", (socket) => {
       explanation: question.explanation,
       scoreboardText: getScoreboardText(room),
       ranking: getRanking(room),
-      message: isCorrect ? "Bonne réponse !" : "Mauvaise réponse...",
+      message: isCorrect
+        ? "Bonne réponse ! En attente des autres joueurs..."
+        : "Mauvaise réponse, mais la partie continue. En attente des autres joueurs...",
     });
 
     sendRoomUpdate(room);
+    sendRankingUpdate(
+      room,
+      remainingCount === 0 ? "Classement après les réponses" : `Classement actuel (${remainingCount} à répondre)`
+    );
 
     if (Object.keys(room.answers).length >= room.players.length) {
       revealRoomQuestion(room);
