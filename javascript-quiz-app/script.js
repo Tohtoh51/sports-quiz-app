@@ -1774,9 +1774,9 @@ function renderMultiplayerFinalResults(data) {
         </thead>
         <tbody>${rankingRows}</tbody>
       </table>
+      ${renderApollonAd()}
       <h2>Resume des questions</h2>
       <div class="summary-list">${summaryItems}</div>
-      ${renderApollonAd()}
     </div>
   `;
   explanationArea.classList.remove("hidden");
@@ -2153,8 +2153,8 @@ function showFinalScore() {
     <div class="question-area">
       Vous avez obtenu <strong>${score}</strong> sur <strong>${quizQuestions.length}</strong>.
     </div>
-    ${renderSoloSummary()}
     ${renderApollonAd()}
+    ${renderSoloSummary()}
   `;
   timerElement.textContent = "";
   resetExplanation();
