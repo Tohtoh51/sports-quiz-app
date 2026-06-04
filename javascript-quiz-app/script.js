@@ -1878,6 +1878,7 @@ let answered = false;
 let timerSeconds = 0;
 let timerInterval = null;
 let currentAudio = null;
+let soloAnswerHistory = [];
 
 function buildCategoryButtons() {
   categoryButtons.innerHTML = "";
@@ -1945,6 +1946,7 @@ function startQuiz(category = "Tous les sports") {
   selectedChoice = null;
   score = 0;
   answered = false;
+  soloAnswerHistory = [];
   restartButton.hidden = true;
   nextButton.textContent = "Suivant";
   nextButton.disabled = true;
@@ -2101,11 +2103,48 @@ function showResult() {
     score += 1;
   }
 
+  soloAnswerHistory.push({
+    questionNumber: currentIndex + 1,
+    question: current.question,
+    answerText: selectedChoice == null ? "Pas de reponse" : current.choices[selectedChoice],
+    correctChoice: current.choices[current.answer],
+    isCorrect: selectedChoice === current.answer,
+    explanation: current.explanation || "",
+  });
+
   updateScoreboard();
   nextButton.disabled = false;
   if (currentIndex === quizQuestions.length - 1) {
     nextButton.textContent = "Voir le score";
   }
+}
+
+function renderSoloSummary() {
+  const summaryItems = soloAnswerHistory
+    .map(
+      (item) => `
+        <article class="summary-question">
+          <h3>Question ${item.questionNumber}</h3>
+          <p>${escapeHtml(item.question)}</p>
+          <p>
+            <strong>Votre reponse :</strong> ${escapeHtml(item.answerText)}
+            <span class="${item.isCorrect ? "result-correct" : "result-wrong"}">
+              (${item.isCorrect ? "correct" : "incorrect"})
+            </span>
+          </p>
+          <p><strong>Bonne reponse :</strong> ${escapeHtml(item.correctChoice)}</p>
+          ${item.explanation ? `<p>${escapeHtml(item.explanation)}</p>` : ""}
+        </article>
+      `
+    )
+    .join("");
+
+  return `
+    <section class="solo-summary">
+      <h2>Resume des questions</h2>
+      <div class="summary-list">${summaryItems}</div>
+    </section>
+  `;
 }
 
 function showFinalScore() {
@@ -2114,6 +2153,7 @@ function showFinalScore() {
     <div class="question-area">
       Vous avez obtenu <strong>${score}</strong> sur <strong>${quizQuestions.length}</strong>.
     </div>
+    ${renderSoloSummary()}
     ${renderApollonAd()}
   `;
   timerElement.textContent = "";

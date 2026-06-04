@@ -235,6 +235,17 @@ h1 {
   gap: 12px;
 }
 
+.solo-summary {
+  display: grid;
+  gap: 14px;
+  margin-top: 4px;
+}
+
+.solo-summary h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
 .summary-question {
   padding: 14px;
   border: 1px solid rgba(226, 232, 240, 0.12);
