@@ -91,7 +91,7 @@ const quiz = [
     category: "Cyclisme",
     difficulty: "Facile",
     question: "Quel est le nom de la célèbre course cycliste qui se déroule en France chaque année ?",
-    choices: ["Giro d'Italia", "Tour de France", "Vuelta a España", "Paris-Roubaix"],
+    choices: ["Giro d'Italia", "Tour de France", "Vuelta a España", "Tour de Guangxi"],
     answer: 1,
     explanation: "Le Tour de France est la course cycliste la plus célèbre en France, se déroulant chaque année.",
   },
@@ -189,7 +189,7 @@ const quiz = [
     question: "Quel gardien a remporté le plus de Ballons d'Or ?",
     choices: ["Peter Schmeichel", "Gianluigi Buffon", "Lev Yashin", "Manuel Neuer"],
     answer: 2,
-    explanation: "Lev Yashin a remporté le plus de Ballons d'Or, avec trois victoires entre 1963 et 1967.",
+    explanation: "Lev Yashin a remporté le plus de Ballons d'Or, avec une victoire en 1963.",
   },
   {
     category: "Football",
@@ -738,7 +738,7 @@ const quiz = [
   {
     category: "Cyclisme",
     difficulty: "Facile",
-    question: "Quel type de vélo est utilisé pour les courses de cols ?",
+    question: "Quel type de vélo est utilisé pour les courses en montagne ?",
     choices: ["Vélo de piste", "Vélo de route", "VTT", "BMX"],
     answer: 2,
     explanation: "Les vélos de montagne sont conçus pour affronter les défis du terrain accidenté et offrent une meilleure traction et stabilité sur les chemins de randonnée.",
@@ -1460,6 +1460,8 @@ const startMultiplayerButton = document.getElementById("start-multiplayer-btn");
 const multiplayerStatus = document.getElementById("multiplayer-status");
 const multiplayerCategorySelect = document.getElementById("multiplayer-category-select");
 const multiplayerQuestionCountInput = document.getElementById("multiplayer-question-count-input");
+const APOLLON_URL = "https://apollon-delta.vercel.app/";
+const APOLLON_IMAGE_URL = `${APOLLON_URL}favicon.ico?favicon.2vob68tjqpejf.ico`;
 
 let socket = null;
 let roomCode = null;
@@ -1508,6 +1510,21 @@ function escapeHtml(value) {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#039;");
+}
+
+function renderApollonAd() {
+  return `
+    <section class="apollon-ad" aria-label="Publicite Apollon">
+      <a class="apollon-ad-link" href="${APOLLON_URL}" target="_blank" rel="noopener noreferrer">
+        <img src="${APOLLON_IMAGE_URL}" alt="Apollon" class="apollon-ad-image" />
+        <span class="apollon-ad-content">
+          <span class="apollon-ad-kicker">Apollon</span>
+          <strong>Nourris ta performance</strong>
+          <span class="apollon-ad-url">Decouvrir le site</span>
+        </span>
+      </a>
+    </section>
+  `;
 }
 
 function connectMultiplayer() {
@@ -1759,6 +1776,7 @@ function renderMultiplayerFinalResults(data) {
       </table>
       <h2>Resume des questions</h2>
       <div class="summary-list">${summaryItems}</div>
+      ${renderApollonAd()}
     </div>
   `;
   explanationArea.classList.remove("hidden");
@@ -2096,8 +2114,10 @@ function showFinalScore() {
     <div class="question-area">
       Vous avez obtenu <strong>${score}</strong> sur <strong>${quizQuestions.length}</strong>.
     </div>
+    ${renderApollonAd()}
   `;
   timerElement.textContent = "";
+  resetExplanation();
   nextButton.disabled = true;
   restartButton.hidden = false;
 }
